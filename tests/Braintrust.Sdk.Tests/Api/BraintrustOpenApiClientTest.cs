@@ -101,7 +101,8 @@ public class BraintrustOpenApiClientTest : IDisposable
         Assert.Contains("project_name=test-project", _handler.LastRequest?.RequestUri?.Query);
         Assert.Equal("Bearer test-api-key", _handler.LastRequest?.Headers.Authorization?.ToString());
         Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}",
-            _handler.LastRequest?.Headers.UserAgent.ToString());
+            Assert.Single(_handler.LastRequest!.Headers.GetValues("X-BT-User-Agent")));
+        Assert.Empty(_handler.LastRequest.Headers.UserAgent);
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public class BraintrustOpenApiClientTest : IDisposable
         Assert.Equal(HttpMethod.Post, _handler.LastRequest?.Method);
         Assert.Equal("/v1/insert", _handler.LastRequest?.RequestUri?.AbsolutePath);
         Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}",
-            _handler.LastRequest?.Headers.UserAgent.ToString());
+            Assert.Single(_handler.LastRequest!.Headers.GetValues("X-BT-User-Agent")));
     }
 
     [Fact]

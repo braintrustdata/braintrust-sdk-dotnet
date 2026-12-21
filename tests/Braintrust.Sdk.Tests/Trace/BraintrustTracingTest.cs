@@ -14,9 +14,11 @@ namespace Braintrust.Sdk.Tests.Trace;
 public class BraintrustTracingTest
 {
     [Theory]
-    [InlineData(null)]
-    [InlineData("caller/1.0")]
-    public async Task Otlp_export_sends_product_and_upstream_user_agent(string? productOverride)
+    [InlineData(null, null, null)]
+    [InlineData("caller/1.0", "x-test=hello%20world", null)]
+    [InlineData("caller/1.0", "x-test=hello%20world,x-bt-user-agent=custom/2.0", "custom/2.0")]
+    public async Task Otlp_export_sends_product_and_upstream_user_agent(
+        string? productOverride, string? headers, string? expectedBraintrustUserAgent)
     {
         using var portReservation = new TcpListener(IPAddress.Loopback, 0);
         portReservation.Start();
@@ -32,8 +34,11 @@ public class BraintrustTracingTest
             ("BRAINTRUST_TRACES_PATH", "/otel/v1/traces"));
         using var source = new ActivitySource(nameof(Otlp_export_sends_product_and_upstream_user_agent));
         var builder = OpenTelemetry.Sdk.CreateTracerProviderBuilder().AddSource(source.Name);
-        builder.ConfigureServices(services => services.Configure<OtlpExporterOptions>(
-            options => options.UserAgentProductIdentifier = productOverride));
+        builder.ConfigureServices(services => services.Configure<OtlpExporterOptions>(options =>
+        {
+            options.UserAgentProductIdentifier = productOverride;
+            options.Headers = headers;
+        }));
         using var logger = LoggerFactory.Create(logging =>
             BraintrustTracing.Enable(config, builder, logging, OpenTelemetry.Sdk.CreateMeterProviderBuilder()));
         using var provider = builder.Build();
@@ -63,8 +68,11 @@ public class BraintrustTracingTest
 
         Assert.True(await flush);
         Assert.Equal("Bearer test-key", request.Headers["Authorization"]);
-        var expectedProduct = productOverride ?? $"braintrust-sdk-dotnet/{SdkVersion.Version}";
-        Assert.StartsWith(expectedProduct + " OTel-OTLP-Exporter-Dotnet/", request.UserAgent);
+        Assert.Equal(expectedBraintrustUserAgent ?? $"braintrust-sdk-dotnet/{SdkVersion.Version}",
+            request.Headers["X-BT-User-Agent"]);
+        Assert.StartsWith((productOverride is null ? "" : productOverride + " ") +
+            "OTel-OTLP-Exporter-Dotnet/", request.UserAgent);
+        Assert.Equal(headers is null ? null : "hello world", request.Headers["x-test"]);
     }
 
     [Fact]

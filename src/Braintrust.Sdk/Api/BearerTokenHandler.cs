@@ -34,10 +34,10 @@ internal sealed class BearerTokenHandler : DelegatingHandler
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         }
 
-        if (!request.Headers.Contains("User-Agent") &&
-            _transportDefaultHeaders?.Contains("User-Agent") != true)
+        if (!request.Headers.Contains(SdkVersion.UserAgentHeader) &&
+            _transportDefaultHeaders?.Contains(SdkVersion.UserAgentHeader) != true)
         {
-            request.Headers.UserAgent.ParseAdd(SdkVersion.UserAgentProduct);
+            request.Headers.Add(SdkVersion.UserAgentHeader, SdkVersion.UserAgentProduct);
         }
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
