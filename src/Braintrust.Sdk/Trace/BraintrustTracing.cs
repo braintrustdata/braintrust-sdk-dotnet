@@ -83,6 +83,11 @@ public static class BraintrustTracing
                 otlpOptions.Protocol = OtlpExportProtocol.HttpProtobuf;
                 otlpOptions.Endpoint = new Uri($"{config.ApiUrl}{config.TracesPath}");
                 otlpOptions.TimeoutMilliseconds = (int)config.RequestTimeout.TotalMilliseconds;
+                if (string.IsNullOrWhiteSpace(otlpOptions.UserAgentProductIdentifier))
+                {
+                    otlpOptions.UserAgentProductIdentifier = SdkVersion.UserAgentProduct;
+                }
+
                 otlpOptions.HttpClientFactory = () => new HttpClient(new BraintrustOtlpAuthHandler(config)
                 {
                     InnerHandler = new HttpClientHandler()

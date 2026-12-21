@@ -100,6 +100,21 @@ public class BraintrustOpenApiClientTest : IDisposable
         Assert.Equal("/v1/project", _handler.LastRequest?.RequestUri?.AbsolutePath);
         Assert.Contains("project_name=test-project", _handler.LastRequest?.RequestUri?.Query);
         Assert.Equal("Bearer test-api-key", _handler.LastRequest?.Headers.Authorization?.ToString());
+        Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}",
+            _handler.LastRequest?.Headers.UserAgent.ToString());
+    }
+
+    [Fact]
+    public async Task Native_insert_sends_the_sdk_user_agent()
+    {
+        _handler.Enqueue(HttpStatusCode.OK, "{}");
+
+        await _apiClient.Api.PostCrossObjectInsertAsync(new Generated.CrossObjectInsertRequest());
+
+        Assert.Equal(HttpMethod.Post, _handler.LastRequest?.Method);
+        Assert.Equal("/v1/insert", _handler.LastRequest?.RequestUri?.AbsolutePath);
+        Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}",
+            _handler.LastRequest?.Headers.UserAgent.ToString());
     }
 
     [Fact]

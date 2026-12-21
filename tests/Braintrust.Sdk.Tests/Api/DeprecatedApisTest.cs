@@ -27,6 +27,7 @@ public class DeprecatedApisTest
         legacyHandler.Enqueue(ProjectJson);
         using var httpClient = new HttpClient(legacyHandler);
         using var legacyClient = new BraintrustApiClient(Config(), httpClient);
+        httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("caller/1.0");
 
         using var defaultHandler = new QueuedHttpHandler();
         defaultHandler.Enqueue(ProjectJson);
@@ -38,6 +39,9 @@ public class DeprecatedApisTest
         Assert.Equal(ProjectId, legacyProject?.Id);
         Assert.Equal(ProjectId, defaultProject?.Id);
         Assert.NotNull(defaultClient.Api);
+        Assert.Equal("caller/1.0", Assert.Single(legacyHandler.Requests).UserAgent);
+        Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}",
+            Assert.Single(defaultHandler.Requests).UserAgent);
     }
 
     [Fact]

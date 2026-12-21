@@ -116,6 +116,7 @@ public class DatasetBrainstoreImplTest : IDisposable
 
         Assert.Single(cases);
         Assert.Equal("/btql", _handler.Requests[0].Path);
+        Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}", _handler.Requests[0].UserAgent);
         var query = JsonDocument.Parse(_handler.Requests[0].Body).RootElement.GetProperty("query").GetString();
         Assert.Contains($"dataset('{DatasetId}')", query);
         Assert.Contains("max(_xact_id)", query);

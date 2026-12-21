@@ -11,7 +11,7 @@ internal sealed class QueuedHttpHandler : HttpMessageHandler
 {
     private readonly Queue<(HttpStatusCode Status, string Body)> _responses = new();
 
-    public List<(HttpMethod Method, string Path, string Query, string Body)> Requests { get; } = [];
+    public List<(HttpMethod Method, string Path, string Query, string Body, string UserAgent)> Requests { get; } = [];
 
     public void Enqueue(string body, HttpStatusCode status = HttpStatusCode.OK)
         => _responses.Enqueue((status, body));
@@ -23,7 +23,8 @@ internal sealed class QueuedHttpHandler : HttpMessageHandler
             ? string.Empty
             : await request.Content.ReadAsStringAsync(cancellationToken);
 
-        Requests.Add((request.Method, request.RequestUri!.AbsolutePath, request.RequestUri.Query, body));
+        Requests.Add((request.Method, request.RequestUri!.AbsolutePath, request.RequestUri.Query,
+            body, request.Headers.UserAgent.ToString()));
 
         if (_responses.Count == 0)
         {
