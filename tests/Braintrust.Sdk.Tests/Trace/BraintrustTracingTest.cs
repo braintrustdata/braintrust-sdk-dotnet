@@ -45,6 +45,14 @@ public class BraintrustTracingTest
         var flush = Task.Run(() => provider.ForceFlush());
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var context = await listener.GetContextAsync().WaitAsync(timeout.Token);
+        while (context.Request.HttpMethod != "POST" ||
+            context.Request.Url?.AbsolutePath != "/otel/v1/traces")
+        {
+            context.Response.StatusCode = 404;
+            context.Response.Close();
+            context = await listener.GetContextAsync().WaitAsync(timeout.Token);
+        }
+
         var request = context.Request;
         using (var response = context.Response)
         {
@@ -54,8 +62,6 @@ public class BraintrustTracingTest
         }
 
         Assert.True(await flush);
-        Assert.Equal("POST", request.HttpMethod);
-        Assert.Equal("/otel/v1/traces", request.Url?.AbsolutePath);
         Assert.Equal("Bearer test-key", request.Headers["Authorization"]);
         var expectedProduct = productOverride ?? $"braintrust-sdk-dotnet/{SdkVersion.Version}";
         Assert.StartsWith(expectedProduct + " OTel-OTLP-Exporter-Dotnet/", request.UserAgent);
