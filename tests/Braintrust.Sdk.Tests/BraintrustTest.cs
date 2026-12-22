@@ -302,6 +302,7 @@ public class BraintrustTest : IDisposable
 
         // Service accounts scoped to projects lack organization read, so the org comes from login.
         Assert.Equal("/api/apikey/login", handler.Requests[^1].Path);
+        Assert.Equal($"braintrust-sdk-dotnet/{SdkVersion.Version}", handler.Requests[^1].BraintrustUserAgent);
         Assert.DoesNotContain(handler.Requests, r => r.Path.StartsWith("/v1/organization"));
     }
 }

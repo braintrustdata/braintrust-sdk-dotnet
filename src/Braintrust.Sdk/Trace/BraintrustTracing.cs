@@ -83,6 +83,19 @@ public static class BraintrustTracing
                 otlpOptions.Protocol = OtlpExportProtocol.HttpProtobuf;
                 otlpOptions.Endpoint = new Uri($"{config.ApiUrl}{config.TracesPath}");
                 otlpOptions.TimeoutMilliseconds = (int)config.RequestTimeout.TotalMilliseconds;
+                var headers = otlpOptions.Headers;
+                var userAgent = $"{SdkVersion.UserAgentHeader}={SdkVersion.UserAgentProduct}";
+                if (string.IsNullOrEmpty(headers))
+                {
+                    otlpOptions.Headers = userAgent;
+                }
+                else if (!Uri.UnescapeDataString(headers).Split(',').Any(header =>
+                    header.Split('=', 2)[0].Trim().Equals(SdkVersion.UserAgentHeader, StringComparison.OrdinalIgnoreCase)))
+                {
+                    // Keep any trailing separator at the end, where the exporter accepts it.
+                    otlpOptions.Headers = $"{userAgent},{headers}";
+                }
+
                 otlpOptions.HttpClientFactory = () => new HttpClient(new BraintrustOtlpAuthHandler(config)
                 {
                     InnerHandler = new HttpClientHandler()

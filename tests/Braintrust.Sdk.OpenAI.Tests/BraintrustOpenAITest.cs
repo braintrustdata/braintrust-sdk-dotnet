@@ -135,6 +135,7 @@ public class BraintrustOpenAITest : IDisposable
         // Assert
         Assert.NotNull(response);
         Assert.Equal("The capital of France is Paris.", response.Value.Content[0].Text);
+        Assert.False(mockTransport.Handler.LastRequestHasBraintrustUserAgent);
 
         // Verify spans were captured
         Assert.Single(_exportedSpans);
@@ -431,6 +432,7 @@ internal class MockHttpMessageHandler : HttpMessageHandler
 
     public string? LastRequestBody { get; private set; }
     public string? LastRequestContentType { get; private set; }
+    public bool LastRequestHasBraintrustUserAgent { get; private set; }
 
     public MockHttpMessageHandler(string? responseBody, bool shouldThrow = false)
     {
@@ -442,6 +444,7 @@ internal class MockHttpMessageHandler : HttpMessageHandler
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
+        LastRequestHasBraintrustUserAgent = request.Headers.Contains("x-bt-user-agent");
         if (_shouldThrow)
         {
             throw new InvalidOperationException("Mock transport error");

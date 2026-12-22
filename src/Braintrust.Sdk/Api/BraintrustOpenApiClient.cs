@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -33,15 +34,18 @@ public sealed class BraintrustOpenApiClient : IDisposable
     /// Transport to send through, wrapped so the API key is still attached. When null a
     /// default handler is created and owned by this instance.
     /// </param>
+    /// <param name="transportDefaultHeaders">Defaults applied by a caller-supplied HTTP client.</param>
     internal BraintrustOpenApiClient(
         BraintrustConfig config,
         HttpMessageHandler? innerHandler,
         Func<int, CancellationToken, Task>? btqlDelayFunc = null,
-        bool noBtqlDelay = false)
+        bool noBtqlDelay = false,
+        HttpRequestHeaders? transportDefaultHeaders = null)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
 
-        var authHandler = new BearerTokenHandler(config, innerHandler ?? new HttpClientHandler());
+        var authHandler = new BearerTokenHandler(
+            config, innerHandler ?? new HttpClientHandler(), transportDefaultHeaders);
         _httpClient = new HttpClient(authHandler, disposeHandler: innerHandler is null)
         {
             BaseAddress = new Uri(config.ApiUrl),

@@ -27,6 +27,7 @@ public class DeprecatedApisTest
         legacyHandler.Enqueue(ProjectJson);
         using var httpClient = new HttpClient(legacyHandler);
         using var legacyClient = new BraintrustApiClient(Config(), httpClient);
+        httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("caller/1.0");
 
         using var defaultHandler = new QueuedHttpHandler();
         defaultHandler.Enqueue(ProjectJson);
@@ -38,6 +39,25 @@ public class DeprecatedApisTest
         Assert.Equal(ProjectId, legacyProject?.Id);
         Assert.Equal(ProjectId, defaultProject?.Id);
         Assert.NotNull(defaultClient.Api);
+        var legacyRequest = Assert.Single(legacyHandler.Requests);
+        Assert.Equal("caller/1.0", legacyRequest.UserAgent);
+        var expectedProduct = $"braintrust-sdk-dotnet/{SdkVersion.Version}";
+        Assert.Equal(expectedProduct, legacyRequest.BraintrustUserAgent);
+        Assert.Equal(expectedProduct, Assert.Single(defaultHandler.Requests).BraintrustUserAgent);
+    }
+
+    [Fact]
+    public async Task Caller_supplied_braintrust_user_agent_takes_precedence()
+    {
+        using var handler = new QueuedHttpHandler();
+        handler.Enqueue(ProjectJson);
+        using var httpClient = new HttpClient(handler);
+        using var client = new BraintrustApiClient(Config(), httpClient);
+        httpClient.DefaultRequestHeaders.Add("X-BT-User-Agent", "caller/1.0");
+
+        await client.GetProject(ProjectId);
+
+        Assert.Equal("caller/1.0", Assert.Single(handler.Requests).BraintrustUserAgent);
     }
 
     [Fact]

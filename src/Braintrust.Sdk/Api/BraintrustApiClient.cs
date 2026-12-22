@@ -16,7 +16,8 @@ public class BraintrustApiClient : IBraintrustApiClient, IDisposable
     {
         var openApiClient = httpClient is null
             ? new BraintrustOpenApiClient(config)
-            : new BraintrustOpenApiClient(config, new HttpClientHandlerAdapter(httpClient));
+            : new BraintrustOpenApiClient(config, new HttpClientHandlerAdapter(httpClient),
+                transportDefaultHeaders: httpClient.DefaultRequestHeaders);
         _client = new DefaultBraintrustApiClient(config, openApiClient, ownsClient: true);
     }
 

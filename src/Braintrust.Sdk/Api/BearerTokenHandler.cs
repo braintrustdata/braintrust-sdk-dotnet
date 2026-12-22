@@ -4,7 +4,7 @@ using Braintrust.Sdk.Config;
 namespace Braintrust.Sdk.Api;
 
 /// <summary>
-/// Attaches the Braintrust API key to every outgoing request.
+/// Attaches the Braintrust API key and default HTTP headers to outgoing REST requests.
 ///
 /// The generated client builds its own <see cref="HttpRequestMessage"/> instances and
 /// exposes only a synchronous PrepareRequest hook, so authentication is applied here
@@ -13,11 +13,14 @@ namespace Braintrust.Sdk.Api;
 internal sealed class BearerTokenHandler : DelegatingHandler
 {
     private readonly BraintrustConfig _config;
+    private readonly HttpRequestHeaders? _transportDefaultHeaders;
 
-    public BearerTokenHandler(BraintrustConfig config, HttpMessageHandler innerHandler)
+    public BearerTokenHandler(BraintrustConfig config, HttpMessageHandler innerHandler,
+        HttpRequestHeaders? transportDefaultHeaders = null)
         : base(innerHandler)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
+        _transportDefaultHeaders = transportDefaultHeaders;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(
@@ -29,6 +32,12 @@ internal sealed class BearerTokenHandler : DelegatingHandler
         if (!request.Headers.Accept.Any())
         {
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        }
+
+        if (!request.Headers.Contains(SdkVersion.UserAgentHeader) &&
+            _transportDefaultHeaders?.Contains(SdkVersion.UserAgentHeader) != true)
+        {
+            request.Headers.Add(SdkVersion.UserAgentHeader, SdkVersion.UserAgentProduct);
         }
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
