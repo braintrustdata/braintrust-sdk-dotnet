@@ -444,7 +444,7 @@ internal class MockHttpMessageHandler : HttpMessageHandler
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        LastRequestHasBraintrustUserAgent = request.Headers.Contains("X-BT-User-Agent");
+        LastRequestHasBraintrustUserAgent = request.Headers.Contains("x-bt-user-agent");
         if (_shouldThrow)
         {
             throw new InvalidOperationException("Mock transport error");

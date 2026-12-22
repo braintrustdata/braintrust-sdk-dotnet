@@ -25,7 +25,7 @@ internal sealed class QueuedHttpHandler : HttpMessageHandler
             ? string.Empty
             : await request.Content.ReadAsStringAsync(cancellationToken);
 
-        request.Headers.TryGetValues("X-BT-User-Agent", out var braintrustUserAgent);
+        request.Headers.TryGetValues("x-bt-user-agent", out var braintrustUserAgent);
         Requests.Add((request.Method, request.RequestUri!.AbsolutePath, request.RequestUri.Query,
             body, request.Headers.UserAgent.ToString(), braintrustUserAgent?.Single()));
 

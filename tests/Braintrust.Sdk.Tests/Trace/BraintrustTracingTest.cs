@@ -18,7 +18,7 @@ public class BraintrustTracingTest
     [InlineData("caller/1.0", "x-test=hello%20world", null)]
     [InlineData(null, "x-test=hello%20world,", null)]
     [InlineData(null, "x-test=hello%20world%2C", null)]
-    [InlineData("caller/1.0", "x-test=hello%20world,x-bt-user-agent=custom/2.0", "custom/2.0")]
+    [InlineData("caller/1.0", "x-test=hello%20world,X-BT-User-Agent=custom/2.0", "custom/2.0")]
     public async Task Otlp_export_sends_product_and_upstream_user_agent(
         string? productOverride, string? headers, string? expectedBraintrustUserAgent)
     {
@@ -71,7 +71,12 @@ public class BraintrustTracingTest
         Assert.True(await flush);
         Assert.Equal("Bearer test-key", request.Headers["Authorization"]);
         Assert.Equal(expectedBraintrustUserAgent ?? $"braintrust-sdk-dotnet/{SdkVersion.Version}",
-            request.Headers["X-BT-User-Agent"]);
+            request.Headers["x-bt-user-agent"]);
+        if (expectedBraintrustUserAgent is null)
+        {
+            Assert.Contains("x-bt-user-agent", request.Headers.AllKeys);
+        }
+
         Assert.StartsWith((productOverride is null ? "" : productOverride + " ") +
             "OTel-OTLP-Exporter-Dotnet/", request.UserAgent);
         Assert.Equal(headers is null ? null : "hello world", request.Headers["x-test"]);

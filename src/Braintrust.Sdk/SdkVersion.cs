@@ -21,7 +21,7 @@ internal static class SdkVersion
     /// </summary>
     public static string Version => _version.Value;
 
-    internal const string UserAgentHeader = "X-BT-User-Agent";
+    internal const string UserAgentHeader = "x-bt-user-agent";
     internal static string UserAgentProduct { get; } = $"braintrust-sdk-dotnet/{Version}";
 
     private static string LoadVersionFromResource()
