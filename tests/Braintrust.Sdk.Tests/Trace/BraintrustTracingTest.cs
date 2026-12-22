@@ -16,6 +16,8 @@ public class BraintrustTracingTest
     [Theory]
     [InlineData(null, null, null)]
     [InlineData("caller/1.0", "x-test=hello%20world", null)]
+    [InlineData(null, "x-test=hello%20world,", null)]
+    [InlineData(null, "x-test=hello%20world%2C", null)]
     [InlineData("caller/1.0", "x-test=hello%20world,x-bt-user-agent=custom/2.0", "custom/2.0")]
     public async Task Otlp_export_sends_product_and_upstream_user_agent(
         string? productOverride, string? headers, string? expectedBraintrustUserAgent)

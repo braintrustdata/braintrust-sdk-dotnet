@@ -92,7 +92,8 @@ public static class BraintrustTracing
                 else if (!Uri.UnescapeDataString(headers).Split(',').Any(header =>
                     header.Split('=', 2)[0].Trim().Equals(SdkVersion.UserAgentHeader, StringComparison.OrdinalIgnoreCase)))
                 {
-                    otlpOptions.Headers = $"{headers},{userAgent}";
+                    // Keep any trailing separator at the end, where the exporter accepts it.
+                    otlpOptions.Headers = $"{userAgent},{headers}";
                 }
 
                 otlpOptions.HttpClientFactory = () => new HttpClient(new BraintrustOtlpAuthHandler(config)
