@@ -1,7 +1,9 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenAI;
 using OpenAI.Chat;
 
 namespace Braintrust.Sdk.OpenAI;
@@ -26,7 +28,10 @@ internal sealed class InstrumentedChatClient : ChatClient
         ActivitySource activitySource,
         bool captureMessageContent)
     {
-        return new InstrumentedChatClient(client, activitySource, captureMessageContent);
+        // A client built with the parameterless constructor (e.g. a mock) has no pipeline to share
+        return client?.Pipeline == null
+            ? new InstrumentedChatClient(client!, activitySource, captureMessageContent)
+            : new InstrumentedChatClient(client, client.Pipeline, activitySource, captureMessageContent);
     }
 
     private InstrumentedChatClient(
@@ -35,6 +40,24 @@ internal sealed class InstrumentedChatClient : ChatClient
         bool captureMessageContent)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
+        _activitySource = activitySource ?? throw new ArgumentNullException(nameof(activitySource));
+        _captureMessageContent = captureMessageContent;
+    }
+
+    /// <summary>
+    /// Shares the wrapped client's pipeline, model and endpoint with the base class, so that
+    /// methods not overridden here still reach the API.
+    /// </summary>
+    private InstrumentedChatClient(
+        ChatClient client,
+        ClientPipeline pipeline,
+        ActivitySource activitySource,
+        bool captureMessageContent)
+#pragma warning disable OPENAI001 // Model and Endpoint are experimental
+        : base(pipeline, client.Model, new OpenAIClientOptions { Endpoint = client.Endpoint })
+#pragma warning restore OPENAI001
+    {
+        _client = client;
         _activitySource = activitySource ?? throw new ArgumentNullException(nameof(activitySource));
         _captureMessageContent = captureMessageContent;
     }
@@ -125,7 +148,43 @@ internal sealed class InstrumentedChatClient : ChatClient
         }
     }
 
-    // TODO: Override other methods as needed (CompleteChatStreaming, etc.)
+    /// <summary>
+    /// Delegates CompleteChatStreaming to the wrapped client.
+    /// TODO: Add instrumentation for streaming.
+    /// </summary>
+    public override CollectionResult<StreamingChatCompletionUpdate> CompleteChatStreaming(IEnumerable<ChatMessage> messages, ChatCompletionOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        return _client.CompleteChatStreaming(messages, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Delegates CompleteChatStreamingAsync to the wrapped client.
+    /// TODO: Add instrumentation for streaming.
+    /// </summary>
+    public override AsyncCollectionResult<StreamingChatCompletionUpdate> CompleteChatStreamingAsync(IEnumerable<ChatMessage> messages, ChatCompletionOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        return _client.CompleteChatStreamingAsync(messages, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Delegates the protocol CompleteChat to the wrapped client, which knows its own request URL
+    /// (Azure OpenAI uses a different one).
+    /// </summary>
+    public override ClientResult CompleteChat(BinaryContent content, RequestOptions? options = null)
+    {
+        return _client.CompleteChat(content, options);
+    }
+
+    /// <summary>
+    /// Delegates the protocol CompleteChatAsync to the wrapped client, which knows its own request URL
+    /// (Azure OpenAI uses a different one).
+    /// </summary>
+    public override Task<ClientResult> CompleteChatAsync(BinaryContent content, RequestOptions? options = null)
+    {
+        return _client.CompleteChatAsync(content, options);
+    }
+
+    // TODO: Override other methods as needed
 
     /// <summary>
     /// Tags the activity with telemetry data. Uses HTTP-level baggage from

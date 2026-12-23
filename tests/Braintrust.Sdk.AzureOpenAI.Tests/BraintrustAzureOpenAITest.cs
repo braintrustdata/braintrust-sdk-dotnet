@@ -290,6 +290,35 @@ public class BraintrustAzureOpenAITest : IDisposable
         Assert.NotNull(client.GetImageClient("dall-e-3-deployment"));
         Assert.NotNull(client.GetAudioClient("whisper-1-deployment"));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChatCompletion_UsesDeploymentUrl(bool streaming)
+    {
+        // Arrange
+        var transport = new MockAzurePipelineTransport(streaming ? "data: [DONE]\n\n" : "{}");
+        var chatClient = BraintrustAzureOpenAI.WrapAzureOpenAI(
+                BraintrustTracing.GetActivitySource(),
+                FakeEndpoint,
+                "test-api-key",
+                new AzureOpenAIClientOptions { Transport = transport })
+            .GetChatClient("my-deployment");
+
+        // Act
+        if (streaming)
+        {
+            await foreach (var _ in chatClient.CompleteChatStreamingAsync(new UserChatMessage("Say hello"))) { }
+        }
+        else
+        {
+            using var content = BinaryContent.Create(BinaryData.FromString("""{"messages":[]}"""));
+            await chatClient.CompleteChatAsync(content);
+        }
+
+        // Assert
+        Assert.Equal("/openai/deployments/my-deployment/chat/completions", transport.Handler.LastRequestUri?.AbsolutePath);
+    }
 }
 
 /// <summary>
@@ -299,6 +328,8 @@ internal class MockAzureHttpMessageHandler : HttpMessageHandler
 {
     private readonly string? _responseBody;
     private readonly bool _shouldThrow;
+
+    public Uri? LastRequestUri { get; private set; }
 
     public MockAzureHttpMessageHandler(string? responseBody, bool shouldThrow = false)
     {
@@ -310,6 +341,7 @@ internal class MockAzureHttpMessageHandler : HttpMessageHandler
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
+        LastRequestUri = request.RequestUri;
         if (_shouldThrow)
         {
             throw new InvalidOperationException("Mock transport error");
@@ -331,11 +363,12 @@ internal class MockAzurePipelineTransport : PipelineTransport, IDisposable
 {
     private readonly HttpClient _httpClient;
     private readonly HttpClientPipelineTransport _transport;
+    public MockAzureHttpMessageHandler Handler { get; }
 
     public MockAzurePipelineTransport(string? responseBody, bool shouldThrow = false)
     {
-        var handler = new MockAzureHttpMessageHandler(responseBody, shouldThrow);
-        _httpClient = new HttpClient(handler);
+        Handler = new MockAzureHttpMessageHandler(responseBody, shouldThrow);
+        _httpClient = new HttpClient(Handler);
         _transport = new HttpClientPipelineTransport(_httpClient);
     }
 

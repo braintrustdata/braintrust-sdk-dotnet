@@ -294,6 +294,135 @@ public class BraintrustOpenAITest : IDisposable
         Assert.Contains("\"provider\":\"openai\"", metadataJson);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ChatCompletionStreaming_ReturnsUpdates(bool useBraintrustTransport, bool useAsync)
+    {
+        // Arrange
+        SetupOpenTelemetry();
+        var activitySource = BraintrustTracing.GetActivitySource();
+
+        var mockResponse = """
+            data: {"id":"chatcmpl-stream123","object":"chat.completion.chunk","created":1234567890,"model":"gpt-4o-mini-2024-07-18","choices":[{"index":0,"delta":{"role":"assistant","content":"Hel"},"finish_reason":null}]}
+
+            data: {"id":"chatcmpl-stream123","object":"chat.completion.chunk","created":1234567890,"model":"gpt-4o-mini-2024-07-18","choices":[{"index":0,"delta":{"content":"lo"},"finish_reason":"stop"}]}
+
+            data: [DONE]
+
+
+            """;
+
+        var options = new OpenAIClientOptions { Transport = new MockPipelineTransport(mockResponse) };
+        var client = useBraintrustTransport
+            ? BraintrustOpenAI.WrapOpenAI(activitySource, "test-api-key", options)
+            : OpenAITelemetry.Builder(activitySource)
+                .Build()
+                .Wrap(new OpenAIClient(new System.ClientModel.ApiKeyCredential("test-api-key"), options));
+        var chatClient = client.GetChatClient("gpt-4o-mini");
+
+        // Act
+        var text = new StringBuilder();
+        if (useAsync)
+        {
+            await foreach (var update in chatClient.CompleteChatStreamingAsync(new UserChatMessage("Say hello")))
+            {
+                foreach (var part in update.ContentUpdate) text.Append(part.Text);
+            }
+        }
+        else
+        {
+            foreach (var update in chatClient.CompleteChatStreaming(new UserChatMessage("Say hello")))
+            {
+                foreach (var part in update.ContentUpdate) text.Append(part.Text);
+            }
+        }
+
+        // Assert
+        Assert.Equal("Hello", text.ToString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChatCompletion_ProtocolMethodReturnsResponse(bool useAsync)
+    {
+        // Arrange
+        var options = new OpenAIClientOptions { Transport = new MockPipelineTransport("""{"id":"chatcmpl-protocol123"}""") };
+        var chatClient = BraintrustOpenAI.WrapOpenAI(BraintrustTracing.GetActivitySource(), "test-api-key", options)
+            .GetChatClient("gpt-4o-mini");
+        using var content = System.ClientModel.BinaryContent.Create(BinaryData.FromString("""{"model":"gpt-4o-mini","messages":[]}"""));
+
+        // Act
+        var result = useAsync ? await chatClient.CompleteChatAsync(content) : chatClient.CompleteChat(content);
+
+        // Assert
+        Assert.Contains("chatcmpl-protocol123", result.GetRawResponse().Content.ToString());
+    }
+
+    [Fact]
+    public void GetChatCompletion_ReturnsStoredCompletion()
+    {
+        // Arrange
+        var mockResponse = """
+            {"id":"chatcmpl-stored123","object":"chat.completion","created":1234567890,"model":"gpt-4o-mini","choices":[{"index":0,"message":{"role":"assistant","content":"Hello"},"finish_reason":"stop"}]}
+            """;
+        var options = new OpenAIClientOptions { Transport = new MockPipelineTransport(mockResponse) };
+        var chatClient = BraintrustOpenAI.WrapOpenAI(BraintrustTracing.GetActivitySource(), "test-api-key", options)
+            .GetChatClient("gpt-4o-mini");
+
+        // Act
+#pragma warning disable OPENAI001 // Stored completions are experimental
+        var completion = chatClient.GetChatCompletion("chatcmpl-stored123").Value;
+#pragma warning restore OPENAI001
+
+        // Assert
+        Assert.Equal("chatcmpl-stored123", completion.Id);
+    }
+
+    [Fact]
+    public void Wrap_AcceptsChatClientWithoutPipeline()
+    {
+        var chatClient = InstrumentedChatClient.Create(new StubChatClient(), BraintrustTracing.GetActivitySource(), true);
+
+        Assert.NotNull(chatClient);
+    }
+
+    [Fact]
+    public void WrapOpenAI_KeepsPipelineAndEndpoint()
+    {
+        // Arrange
+        var endpoint = new Uri("https://custom.example.com/v1");
+        var options = new OpenAIClientOptions { Endpoint = endpoint, Transport = new MockPipelineTransport("{}") };
+
+        // Act
+        var client = BraintrustOpenAI.WrapOpenAI(BraintrustTracing.GetActivitySource(), "test-api-key", options);
+
+        // Assert
+        Assert.NotNull(client.Pipeline);
+#pragma warning disable OPENAI001 // Endpoint is experimental
+        Assert.Equal(endpoint, client.Endpoint);
+#pragma warning restore OPENAI001
+    }
+
+    [Fact]
+    public void Wrap_AcceptsOpenAIClientWithoutPipeline()
+    {
+        var client = InstrumentedOpenAIClient.Create(new StubOpenAIClient(), BraintrustTracing.GetActivitySource(), true);
+
+        Assert.NotNull(client);
+    }
+
+    private sealed class StubChatClient : ChatClient
+    {
+    }
+
+    private sealed class StubOpenAIClient : OpenAIClient
+    {
+    }
+
     [Fact]
     public async Task ChatCompletion_CapturesErrorSpans()
     {
@@ -419,6 +548,20 @@ public class BraintrustOpenAITest : IDisposable
         Assert.NotNull(client.GetImageClient("dall-e-3"));
         Assert.NotNull(client.GetAudioClient("whisper-1"));
         Assert.NotNull(client.GetModerationClient("text-moderation-latest"));
+#pragma warning disable OPENAI001, OPENAI002 // Some of these clients are experimental
+        Assert.NotNull(client.GetAssistantClient());
+        Assert.NotNull(client.GetBatchClient());
+        Assert.NotNull(client.GetContainerClient());
+        Assert.NotNull(client.GetConversationClient());
+        Assert.NotNull(client.GetEvaluationClient());
+        Assert.NotNull(client.GetFineTuningClient());
+        Assert.NotNull(client.GetGraderClient());
+        Assert.NotNull(client.GetOpenAIModelClient());
+        Assert.NotNull(client.GetRealtimeClient());
+        Assert.NotNull(client.GetResponsesClient());
+        Assert.NotNull(client.GetVectorStoreClient());
+        Assert.NotNull(client.GetVideoClient());
+#pragma warning restore OPENAI001, OPENAI002
     }
 }
 
@@ -439,6 +582,9 @@ internal class MockHttpMessageHandler : HttpMessageHandler
         _responseBody = responseBody;
         _shouldThrow = shouldThrow;
     }
+
+    protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
+        => SendAsync(request, cancellationToken).GetAwaiter().GetResult();
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,

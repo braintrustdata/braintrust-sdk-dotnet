@@ -1,11 +1,24 @@
+using System.ClientModel.Primitives;
 using System.Diagnostics;
 using OpenAI;
+using OpenAI.Assistants;
 using OpenAI.Audio;
+using OpenAI.Batch;
 using OpenAI.Chat;
+using OpenAI.Containers;
+using OpenAI.Conversations;
 using OpenAI.Embeddings;
+using OpenAI.Evals;
 using OpenAI.Files;
+using OpenAI.FineTuning;
+using OpenAI.Graders;
 using OpenAI.Images;
+using OpenAI.Models;
 using OpenAI.Moderations;
+using OpenAI.Realtime;
+using OpenAI.Responses;
+using OpenAI.VectorStores;
+using OpenAI.Videos;
 
 namespace Braintrust.Sdk.OpenAI;
 
@@ -29,7 +42,10 @@ internal sealed class InstrumentedOpenAIClient : OpenAIClient
         ActivitySource activitySource,
         bool captureMessageContent)
     {
-        return new InstrumentedOpenAIClient(client, activitySource, captureMessageContent);
+        // A client built with the parameterless constructor (e.g. a mock) has no pipeline to share
+        return client?.Pipeline == null
+            ? new InstrumentedOpenAIClient(client!, activitySource, captureMessageContent)
+            : new InstrumentedOpenAIClient(client, client.Pipeline, activitySource, captureMessageContent);
     }
 
     private InstrumentedOpenAIClient(
@@ -38,6 +54,24 @@ internal sealed class InstrumentedOpenAIClient : OpenAIClient
         bool captureMessageContent)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
+        _activitySource = activitySource ?? throw new ArgumentNullException(nameof(activitySource));
+        _captureMessageContent = captureMessageContent;
+    }
+
+    /// <summary>
+    /// Shares the wrapped client's pipeline and endpoint with the base class, so that
+    /// Pipeline and Endpoint return the same values as on the wrapped client.
+    /// </summary>
+    private InstrumentedOpenAIClient(
+        OpenAIClient client,
+        ClientPipeline pipeline,
+        ActivitySource activitySource,
+        bool captureMessageContent)
+#pragma warning disable OPENAI001 // Endpoint is experimental
+        : base(pipeline, new OpenAIClientOptions { Endpoint = client.Endpoint })
+#pragma warning restore OPENAI001
+    {
+        _client = client;
         _activitySource = activitySource ?? throw new ArgumentNullException(nameof(activitySource));
         _captureMessageContent = captureMessageContent;
     }
@@ -95,7 +129,30 @@ internal sealed class InstrumentedOpenAIClient : OpenAIClient
         return _client.GetModerationClient(model);
     }
 
-    // Note: GetAssistantClient, GetVectorStoreClient, and GetBatchClient are experimental APIs
-    // that may not exist in all versions. They will fall through to the base class if called.
-    // TODO: Add delegation for experimental APIs if they become stable
+    // The clients below are delegated without instrumentation.
+#pragma warning disable OPENAI001, OPENAI002 // Some of these clients are experimental
+    public override AssistantClient GetAssistantClient() => _client.GetAssistantClient();
+
+    public override BatchClient GetBatchClient() => _client.GetBatchClient();
+
+    public override ContainerClient GetContainerClient() => _client.GetContainerClient();
+
+    public override ConversationClient GetConversationClient() => _client.GetConversationClient();
+
+    public override EvaluationClient GetEvaluationClient() => _client.GetEvaluationClient();
+
+    public override FineTuningClient GetFineTuningClient() => _client.GetFineTuningClient();
+
+    public override GraderClient GetGraderClient() => _client.GetGraderClient();
+
+    public override OpenAIModelClient GetOpenAIModelClient() => _client.GetOpenAIModelClient();
+
+    public override RealtimeClient GetRealtimeClient() => _client.GetRealtimeClient();
+
+    public override ResponsesClient GetResponsesClient() => _client.GetResponsesClient();
+
+    public override VectorStoreClient GetVectorStoreClient() => _client.GetVectorStoreClient();
+
+    public override VideoClient GetVideoClient() => _client.GetVideoClient();
+#pragma warning restore OPENAI001, OPENAI002
 }
