@@ -48,7 +48,7 @@
     <PackageReference Include="System.Text.Json" Version="9.0.19" />
     <!-- Build-time only: YAML parser for the spec-normalization task below.
          GeneratePathProperty exposes $(PkgYamlDotNet) for the inline-task reference. -->
-    <PackageReference Include="YamlDotNet" Version="13.7.1" PrivateAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" PrivateAssets="all" GeneratePathProperty="true" />
   </ItemGroup>
 
   <!-- ── Paths ─────────────────────────────────────────────────────────────── -->
