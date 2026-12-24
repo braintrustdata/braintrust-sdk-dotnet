@@ -39,6 +39,13 @@ internal sealed class BraintrustPipelineTransport : PipelineTransport, IDisposab
 
     protected override void ProcessCore(PipelineMessage message)
     {
+        // Streaming responses are not buffered, so there is no body to capture here
+        if (!message.BufferResponse)
+        {
+            _innerTransport.Process(message);
+            return;
+        }
+
         // Capture request
         string? requestBody = CaptureRequest(message.Request);
 
@@ -54,6 +61,13 @@ internal sealed class BraintrustPipelineTransport : PipelineTransport, IDisposab
 
     protected override async ValueTask ProcessCoreAsync(PipelineMessage message)
     {
+        // Streaming responses are not buffered, so there is no body to capture here
+        if (!message.BufferResponse)
+        {
+            await _innerTransport.ProcessAsync(message).ConfigureAwait(false);
+            return;
+        }
+
         // Capture request
         string? requestBody = await CaptureRequestAsync(message.Request, CancellationToken.None).ConfigureAwait(false);
 
